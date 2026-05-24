@@ -1,0 +1,10 @@
+flask==3.0.3
+requests==2.32.3
+torch==2.7.0
+torchvision==0.22.0
+transformers==4.51.3
+pillow==11.2.1
+accelerate==1.7.0
+sentencepiece==0.2.0
+protobuf==5.29.4
+safetensors==0.5.3

@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+
+  <title>CaptionLens AI</title>
+
+  <link
+    rel="stylesheet"
+    href="{{ url_for('static', filename='style.css') }}"
+  />
+
+  <link
+    rel="preconnect"
+    href="https://fonts.googleapis.com"
+  />
+
+  <link
+    rel="preconnect"
+    href="https://fonts.gstatic.com"
+    crossorigin
+  />
+
+  <link
+    href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+</head>
+
+<body>
+
+  <!-- ========================================= -->
+  <!-- MAIN CONTAINER -->
+  <!-- ========================================= -->
+  <div class="container">
+
+    <!-- ========================================= -->
+    <!-- HEADER -->
+    <!-- ========================================= -->
+    <div class="header">
+
+      <h1>
+        CaptionLens.AI
+      </h1>
+
+      <p class="subtitle">
+        Upload an image and generate stylish AI-powered Instagram captions instantly.
+      </p>
+
+    </div>
+
+    <!-- ========================================= -->
+    <!-- UPLOAD CARD -->
+    <!-- ========================================= -->
+    <div class="upload-card">
+
+      <form
+        id="uploadForm"
+        enctype="multipart/form-data"
+      >
+
+        <div class="file-input-wrapper">
+
+          <input
+            type="file"
+            id="imageInput"
+            name="image"
+            accept="image/*"
+            required
+          />
+
+        </div>
+
+        <button type="submit" id="generateBtn">
+          Generate Caption
+        </button>
+
+      </form>
+
+    </div>
+
+    <!-- ========================================= -->
+    <!-- LOADING -->
+    <!-- ========================================= -->
+    <div id="loading" class="loading hidden">
+
+      <div class="spinner"></div>
+
+      <p>
+        Generating AI caption...
+      </p>
+
+    </div>
+
+    <!-- ========================================= -->
+    <!-- RESULTS -->
+    <!-- ========================================= -->
+    <div id="results" class="results hidden">
+
+      <!-- IMAGE PREVIEW -->
+      <div class="card image-card">
+
+        <h2>Uploaded Image</h2>
+
+        <img
+          id="previewImage"
+          src=""
+          alt="Preview"
+        />
+
+      </div>
+
+      <!-- BLIP DESCRIPTION -->
+      <div class="card">
+
+        <h2>BLIP Description</h2>
+
+        <p id="description"></p>
+
+      </div>
+
+      <!-- INSTAGRAM CAPTION -->
+      <div class="card">
+
+        <div class="caption-header">
+
+          <h2>Instagram Caption</h2>
+
+          <button id="copyBtn">
+            Copy
+          </button>
+
+        </div>
+
+        <p id="caption"></p>
+
+      </div>
+
+    </div>
+
+    <!-- ========================================= -->
+    <!-- CAPTION HISTORY -->
+    <!-- ========================================= -->
+    <div id="historySection" class="history-section hidden">
+
+      <div class="history-header">
+
+        <h2>Caption History</h2>
+
+        <button id="clearHistoryBtn">
+          Clear History
+        </button>
+
+      </div>
+
+      <div id="historyList"></div>
+
+    </div>
+
+    <!-- ========================================= -->
+    <!-- ERROR -->
+    <!-- ========================================= -->
+    <div id="error" class="error hidden"></div>
+
+  </div>
+
+  <!-- ========================================= -->
+  <!-- SCRIPT -->
+  <!-- ========================================= -->
+  <script>
+
+    const form = document.getElementById("uploadForm");
+
+    const imageInput =
+      document.getElementById("imageInput");
+
+    const loading =
+      document.getElementById("loading");
+
+    const results =
+      document.getElementById("results");
+
+    const errorBox =
+      document.getElementById("error");
+
+    const descriptionEl =
+      document.getElementById("description");
+
+    const captionEl =
+      document.getElementById("caption");
+
+    const previewImage =
+      document.getElementById("previewImage");
+
+    const copyBtn =
+      document.getElementById("copyBtn");
+
+    const historyList =
+      document.getElementById("historyList");
+
+    const historySection =
+      document.getElementById("historySection");
+
+    const clearHistoryBtn =
+      document.getElementById("clearHistoryBtn");
+
+    // =========================================
+    // COPY BUTTON
+    // =========================================
+    copyBtn.addEventListener("click", () => {
+
+      const caption = captionEl.innerText;
+
+      navigator.clipboard.writeText(caption);
+
+      copyBtn.innerText = "Copied ✅";
+
+      setTimeout(() => {
+
+        copyBtn.innerText = "Copy";
+
+      }, 2000);
+
+    });
+
+    // =========================================
+    // CLEAR HISTORY
+    // =========================================
+    clearHistoryBtn.addEventListener(
+      "click",
+      async () => {
+
+        await fetch("/clear-history", {
+          method: "POST"
+        });
+
+        historyList.innerHTML = "";
+
+        historySection.classList.add("hidden");
+
+      }
+    );
+
+    // =========================================
+    // GENERATE CAPTION
+    // =========================================
+    form.addEventListener("submit", async (e) => {
+
+      e.preventDefault();
+
+      const file = imageInput.files[0];
+
+      if (!file) return;
+
+      // =====================================
+      // IMAGE PREVIEW
+      // =====================================
+      previewImage.src =
+        URL.createObjectURL(file);
+
+      const formData = new FormData();
+
+      formData.append("image", file);
+
+      // =====================================
+      // UI RESET
+      // =====================================
+      loading.classList.remove("hidden");
+
+      results.classList.add("hidden");
+
+      errorBox.classList.add("hidden");
+
+      errorBox.textContent = "";
+
+      try {
+
+        const response = await fetch(
+          "/generate",
+          {
+            method: "POST",
+            body: formData
+          }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+
+          throw new Error(
+            data.error || "Something went wrong"
+          );
+
+        }
+
+        // =====================================
+        // UPDATE RESULTS
+        // =====================================
+        descriptionEl.textContent =
+          data.description;
+
+        captionEl.textContent =
+          data.caption;
+
+        results.classList.remove("hidden");
+
+        // =====================================
+        // HISTORY
+        // =====================================
+        if (
+          data.history &&
+          data.history.length > 0
+        ) {
+
+          historySection.classList.remove(
+            "hidden"
+          );
+
+          historyList.innerHTML = "";
+
+          data.history.forEach((item) => {
+
+            const div =
+              document.createElement("div");
+
+            div.className = "history-item";
+
+            div.innerHTML = `
+              <p class="history-caption">
+                ${item.caption}
+              </p>
+
+              <p class="history-time">
+                ${item.time}
+              </p>
+            `;
+
+            historyList.appendChild(div);
+
+          });
+
+        }
+
+      } catch (err) {
+
+        errorBox.textContent = err.message;
+
+        errorBox.classList.remove("hidden");
+
+      } finally {
+
+        loading.classList.add("hidden");
+
+      }
+
+    });
+
+  </script>
+
+</body>
+</html>
